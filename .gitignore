@@ -1,0 +1,27 @@
+# ---- Python ----
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# ---- 本地运行时产物 ----
+*.log
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ---- 编辑器 ----
+.idea/
+.vscode/
+*.swp
+
+# ---- WorkBuddy 本地数据（会话记忆等，不属于项目源码）----
+.workbuddy/
+
+# ---- 字体 ----
+# Fonts/ 下是第三方字体：中华宋（北大方正，商业授权）与 Doulos SIL（SIL OFL 1.1），
+# 且体积约 90MB；Fonts/subset/ 是 tools/build_fonts.py 生成的修改版子集。
+# 出于许可与体积考虑不纳入版本控制，克隆后请自行准备字体并重跑：
+#     python tools/build_fonts.py
+Fonts/

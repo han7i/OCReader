@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OCReader · 上古汉语拟音标注阅读器</title>
+<link rel="preload" as="font" type="font/ttf" href="/fonts/subset/ZHSong-BMP.ttf" crossorigin>
+<link rel="preload" as="font" type="font/ttf" href="/fonts/subset/OCIPA.ttf" crossorigin>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body data-theme="light">
+
+<header class="topbar">
+  <div class="brand">
+    <span class="logo">OC</span>
+    <span class="brand-text">上古汉语拟音阅读器</span>
+  </div>
+
+  <div class="toolbar">
+    <button id="btn-open" class="btn primary" title="打开 txt / epub 文件">打开文件</button>
+    <label class="chk" title="读取文件时把简体中文转换为繁体中文">
+      <input type="checkbox" id="chk-convert" checked>
+      <span>简体→繁体</span>
+    </label>
+
+    <span class="sep"></span>
+
+    <div class="seg" id="seg-mode" role="group" aria-label="标注内容">
+      <button data-mode="yin" title="显示 json 中的「音」">拟音</button>
+      <button data-mode="domain" title="显示 json 中的「諧聲域」">谐声域</button>
+      <button data-mode="none" title="不显示标注">不标注</button>
+    </div>
+
+    <span class="sep"></span>
+
+    <div class="pop-wrap">
+      <button id="btn-settings" class="btn" title="正文字体/字号/字重、标注字体/字号/字重">排版设置</button>
+      <div id="settings" class="pop" hidden>
+        <div class="pop-sec">
+          <div class="pop-title">正文</div>
+          <div class="pop-row">
+            <span class="pop-lbl">字体</span>
+            <div class="seg" id="seg-font" role="group" aria-label="正文字体">
+              <button data-font="zh" title="工作区内置中华宋（覆盖生僻字）">中华宋</button>
+              <button data-font="serif" title="系统衬线字体">宋体</button>
+              <button data-font="sans" title="系统黑体">黑体</button>
+            </div>
+          </div>
+          <div class="pop-row">
+            <span class="pop-lbl">字重</span>
+            <div class="seg compact" id="seg-fw" role="group" aria-label="正文字重">
+              <button data-fw="300" title="细体（300）">细</button>
+              <button data-fw="400" title="常规（400）">常规</button>
+              <button data-fw="500" title="中等（500）">中</button>
+              <button data-fw="700" title="粗体（700）">粗</button>
+              <button data-fw="900" title="特粗（900）">特粗</button>
+            </div>
+          </div>
+          <div class="pop-row">
+            <span class="pop-lbl">字号</span>
+            <div class="stepper" id="st-body">
+              <button data-act="dec" aria-label="减小正文字号">A−</button>
+              <span id="font-size-label">22</span>
+              <button data-act="inc" aria-label="增大正文字号">A+</button>
+            </div>
+            <span class="pop-lbl">行距</span>
+            <div class="stepper" id="st-lh">
+              <button data-act="dec" aria-label="减小行距">−</button>
+              <span id="lh-label">2.7</span>
+              <button data-act="inc" aria-label="增大行距">+</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="pop-sec">
+          <div class="pop-title">标注（拟音 / 谐声域）</div>
+          <div class="pop-row">
+            <span class="pop-lbl">字体</span>
+            <div class="seg" id="seg-ann-font" role="group" aria-label="标注字体">
+              <button data-annfont="ipa" title="IPA 专用字体（覆盖全部拟音符号）">IPA</button>
+              <button data-annfont="zh" title="与正文相同的中华宋">中华宋</button>
+              <button data-annfont="serif" title="系统衬线字体">宋体</button>
+              <button data-annfont="sans" title="系统黑体">黑体</button>
+            </div>
+          </div>
+          <div class="pop-row">
+            <span class="pop-lbl">字重</span>
+            <div class="seg compact" id="seg-ann-fw" role="group" aria-label="标注字重">
+              <button data-annfw="300" title="细体（300）">细</button>
+              <button data-annfw="400" title="常规（400）">常规</button>
+              <button data-annfw="500" title="中等（500）">中</button>
+              <button data-annfw="700" title="粗体（700）">粗</button>
+              <button data-annfw="900" title="特粗（900）">特粗</button>
+            </div>
+          </div>
+          <div class="pop-row">
+            <span class="pop-lbl">字号</span>
+            <div class="stepper" id="st-ann">
+              <button data-act="dec" aria-label="减小标注字号">A−</button>
+              <span id="ann-size-label">12</span>
+              <button data-act="inc" aria-label="增大标注字号">A+</button>
+            </div>
+            <button class="btn small ghost" id="btn-ann-auto" title="按正文字号的一半设置标注字号">跟随正文</button>
+          </div>
+          <div class="pop-preview" id="ann-preview"></div>
+        </div>
+
+        <div class="pop-sec">
+          <label class="chk">
+            <input type="checkbox" id="chk-missing" checked>
+            <span>未收录的字标灰</span>
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <button id="btn-theme" class="btn ghost" title="切换主题">主题</button>
+    <button id="btn-sidebar" class="btn ghost" title="显示/隐藏侧栏">目录</button>
+  </div>
+</header>
+
+<div class="layout">
+  <aside id="sidebar">
+    <section class="panel" id="book-panel">
+      <div class="book-title" id="book-title">未打开文件</div>
+      <div class="book-meta" id="book-meta"></div>
+      <div class="book-actions">
+        <button class="btn small" id="btn-open2">打开文件…</button>
+        <button class="btn small ghost" id="btn-samples">示例文件</button>
+      </div>
+      <div class="samples" id="samples" hidden></div>
+    </section>
+
+    <section class="panel" id="search-panel" hidden>
+      <div class="search-box">
+        <input type="search" id="search-input" placeholder="全文检索…" autocomplete="off">
+        <span class="search-count" id="search-count"></span>
+      </div>
+      <div class="search-results" id="search-results"></div>
+    </section>
+
+    <section class="panel grow" id="toc-panel" hidden>
+      <div class="panel-head">
+        <span>目录</span>
+        <span class="muted" id="toc-count"></span>
+      </div>
+      <nav class="toc" id="toc"></nav>
+    </section>
+
+    <section class="panel" id="missing-panel" hidden>
+      <div class="panel-head">
+        <span>未收录字</span>
+        <span class="muted" id="missing-count"></span>
+      </div>
+      <div class="chips" id="missing-chips"></div>
+    </section>
+  </aside>
+
+  <main id="reader" tabindex="-1">
+    <div id="welcome" class="welcome">
+      <div class="dropzone" id="dropzone">
+        <div class="dz-title">把 txt / epub 文件拖到这里</div>
+        <div class="dz-sub">或者点击选择文件</div>
+        <div class="dz-opts">
+          <label class="chk">
+            <input type="checkbox" id="chk-convert2" checked>
+            <span>读取时把简体中文转换为繁体</span>
+          </label>
+        </div>
+      </div>
+      <div class="welcome-samples" id="welcome-samples"></div>
+      <div class="welcome-info" id="welcome-info"></div>
+    </div>
+
+    <article id="content" hidden>
+      <h1 id="chapter-title"></h1>
+      <div id="blocks"></div>
+      <nav class="chapter-nav">
+        <button class="btn" id="btn-prev">上一章</button>
+        <span class="muted" id="chapter-pos"></span>
+        <button class="btn" id="btn-next">下一章</button>
+      </nav>
+    </article>
+  </main>
+</div>
+
+<div id="popup" class="popup" hidden>
+  <div class="popup-head" id="popup-head">
+    <span class="popup-char" id="popup-char"></span>
+    <span class="popup-sub" id="popup-sub"></span>
+    <button class="popup-close" id="popup-close" aria-label="关闭">×</button>
+  </div>
+  <div class="popup-body" id="popup-body"></div>
+</div>
+
+<div id="drop-overlay" hidden><div>松开鼠标以打开文件</div></div>
+<div id="toast" hidden></div>
+<input type="file" id="file-input" accept=".txt,.epub,text/plain,application/epub+zip" hidden>
+
+<script src="/static/app.js"></script>
+</body>
+</html>
