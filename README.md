@@ -2,7 +2,7 @@
 
 本地运行的阅读器：读取 **txt / epub**，为文中每个汉字标注上古汉语拟音或谐声域，点击汉字弹出浮动窗口查看拟音表中的全部字段。
 
-![screenshot](.\Sample\screenshot.png)
+![screenshot](Sample/screenshot.png)
 
 ## 启动
 
