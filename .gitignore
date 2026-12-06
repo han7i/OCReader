@@ -10,6 +10,7 @@ venv/
 .DS_Store
 Thumbs.db
 desktop.ini
+.cache/
 
 # ---- 编辑器 ----
 .idea/
@@ -20,8 +21,9 @@ desktop.ini
 .workbuddy/
 
 # ---- 字体 ----
-# Fonts/ 下是第三方字体：中华宋（北大方正，商业授权）与 Doulos SIL（SIL OFL 1.1），
-# 且体积约 90MB；Fonts/subset/ 是 tools/build_fonts.py 生成的修改版子集。
-# 出于许可与体积考虑不纳入版本控制，克隆后请自行准备字体并重跑：
-#     python tools/build_fonts.py
-Fonts/
+# Fonts/ 下的原始字体体积约 140MB，不纳入版本控制；实际加载的子集（Fonts/subset/）
+# 与许可文本（Fonts/licenses/）随项目提交。原始字体的来源与许可见 README「来源与许可 → 字体」。
+# 重新生成子集：把原始字体放进 Fonts/ 后运行 python tools/build_fonts.py
+Fonts/*
+!Fonts/subset/
+!Fonts/licenses/

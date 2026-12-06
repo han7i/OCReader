@@ -1,0 +1,69 @@
+{
+  "generated": "2026-12-06 09:35:13",
+  "fonts": [
+    {
+      "file": "OCBody.ttf",
+      "family": "OCReader Body",
+      "label": "BabelStone Han 巴贝斯通汉",
+      "role": "body",
+      "weight": 400,
+      "fallback": false,
+      "source": "BabelStoneHan.ttf",
+      "license": "Arphic Public License",
+      "chars": 29262,
+      "size": 22532540
+    },
+    {
+      "file": "OCRare.ttf",
+      "family": "OCReader Rare",
+      "label": "花园明朝 B（生僻字补字）",
+      "role": "body",
+      "weight": 400,
+      "fallback": true,
+      "source": "HanaMinB.ttf",
+      "license": "SIL OFL 1.1 / 花园字体许可",
+      "chars": 507,
+      "size": 238492
+    },
+    {
+      "file": "OCKai.ttf",
+      "family": "OCReader Kai",
+      "label": "霞鹜文楷",
+      "role": "body",
+      "weight": 400,
+      "fallback": false,
+      "source": "LXGWWenKai-Regular.ttf",
+      "license": "SIL OFL 1.1",
+      "chars": 28977,
+      "size": 17228704
+    },
+    {
+      "file": "OCKai-Bold.ttf",
+      "family": "OCReader Kai",
+      "label": "霞鹜文楷 Medium",
+      "role": "body",
+      "weight": 700,
+      "fallback": false,
+      "source": "LXGWWenKai-Medium.ttf",
+      "license": "SIL OFL 1.1",
+      "chars": 28977,
+      "size": 17183944
+    },
+    {
+      "file": "OCIPA.ttf",
+      "family": "OCReader IPA",
+      "label": "Doulos SIL（IPA 标注）",
+      "role": "ann",
+      "weight": 400,
+      "fallback": false,
+      "source": "DoulosSIL-Regular.ttf",
+      "license": "SIL OFL 1.1",
+      "chars": 401,
+      "size": 87128
+    }
+  ],
+  "defaults": {
+    "body": "OCReader Body",
+    "ann": "OCReader IPA"
+  }
+}

@@ -4,8 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>OCReader · 上古汉语拟音标注阅读器</title>
-<link rel="preload" as="font" type="font/ttf" href="/fonts/subset/ZHSong-BMP.ttf" crossorigin>
-<link rel="preload" as="font" type="font/ttf" href="/fonts/subset/OCIPA.ttf" crossorigin>
+<!--FONT_FACES-->
 <link rel="stylesheet" href="/static/style.css">
 </head>
 <body data-theme="light">
@@ -40,20 +39,13 @@
           <div class="pop-title">正文</div>
           <div class="pop-row">
             <span class="pop-lbl">字体</span>
-            <div class="seg" id="seg-font" role="group" aria-label="正文字体">
-              <button data-font="zh" title="工作区内置中华宋（覆盖生僻字）">中华宋</button>
-              <button data-font="serif" title="系统衬线字体">宋体</button>
-              <button data-font="sans" title="系统黑体">黑体</button>
-            </div>
+            <select id="sel-font" class="font-select" aria-label="正文字体"></select>
           </div>
           <div class="pop-row">
             <span class="pop-lbl">字重</span>
             <div class="seg compact" id="seg-fw" role="group" aria-label="正文字重">
-              <button data-fw="300" title="细体（300）">细</button>
-              <button data-fw="400" title="常规（400）">常规</button>
-              <button data-fw="500" title="中等（500）">中</button>
-              <button data-fw="700" title="粗体（700）">粗</button>
-              <button data-fw="900" title="特粗（900）">特粗</button>
+              <button data-fw="400" title="常规（400）">普通</button>
+              <button data-fw="700" title="加粗（700）">加粗</button>
             </div>
           </div>
           <div class="pop-row">
@@ -76,21 +68,13 @@
           <div class="pop-title">标注（拟音 / 谐声域）</div>
           <div class="pop-row">
             <span class="pop-lbl">字体</span>
-            <div class="seg" id="seg-ann-font" role="group" aria-label="标注字体">
-              <button data-annfont="ipa" title="IPA 专用字体（覆盖全部拟音符号）">IPA</button>
-              <button data-annfont="zh" title="与正文相同的中华宋">中华宋</button>
-              <button data-annfont="serif" title="系统衬线字体">宋体</button>
-              <button data-annfont="sans" title="系统黑体">黑体</button>
-            </div>
+            <select id="sel-ann-font" class="font-select" aria-label="标注字体"></select>
           </div>
           <div class="pop-row">
             <span class="pop-lbl">字重</span>
             <div class="seg compact" id="seg-ann-fw" role="group" aria-label="标注字重">
-              <button data-annfw="300" title="细体（300）">细</button>
-              <button data-annfw="400" title="常规（400）">常规</button>
-              <button data-annfw="500" title="中等（500）">中</button>
-              <button data-annfw="700" title="粗体（700）">粗</button>
-              <button data-annfw="900" title="特粗（900）">特粗</button>
+              <button data-annfw="400" title="常规（400）">普通</button>
+              <button data-annfw="700" title="加粗（700）">加粗</button>
             </div>
           </div>
           <div class="pop-row">

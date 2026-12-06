@@ -4,7 +4,7 @@
 
 用法：
     python run.py                        # 启动并打开独立软件窗口（原生窗口 → 应用窗口 → 浏览器，自动降级）
-    python run.py SampleInput/莊子.txt     # 启动并直接打开指定文件
+    python run.py Sample/莊子.txt         # 启动并直接打开指定文件
     python run.py --mode browser         # 强制用普通浏览器标签页
     python run.py --mode app             # 强制用 Edge/Chrome 的应用窗口（无标签栏、无地址栏）
     python run.py --port 9000 --no-browser

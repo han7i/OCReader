@@ -6,6 +6,7 @@ import gzip
 import json
 import mimetypes
 import re
+import sys
 import threading
 import time
 import traceback
@@ -38,6 +39,41 @@ _MIME = {
 # JSON 序列化用最紧凑的分隔符；gzip 用 1 级（本地回环，CPU 比带宽贵）
 _DUMP = {"ensure_ascii": False, "separators": (",", ":")}
 _GZIP_LEVEL = 1
+
+_font_html_cache: tuple[float, str] | None = None
+
+
+def _font_face_html() -> str:
+    """按字体清单生成 @font-face 规则 + 默认字体的 preload 标签。
+
+    字体清单来自 Fonts/subset/manifest.json（tools/build_fonts.py 生成），
+    所以往 Fonts/ 里放新字体并重跑脚本后，页面无需改代码即可用上。
+    """
+    global _font_html_cache
+    mf_path = config.FONT_SUBSET_DIR / "manifest.json"
+    mtime = mf_path.stat().st_mtime if mf_path.is_file() else -1.0
+    if _font_html_cache and _font_html_cache[0] == mtime:
+        return _font_html_cache[1]
+
+    mf = config.font_manifest()
+    defaults = mf.get("defaults") or {}
+    rules: list[str] = []
+    preloads: list[str] = []
+    for f in mf.get("fonts", []):
+        url = "/fonts/subset/" + f["file"]
+        weight = int(f.get("weight") or 400)
+        rules.append(
+            '@font-face{font-family:"%s";src:url("%s") format("truetype");'
+            "font-weight:%d;font-style:normal;font-display:swap;}"
+            % (f["family"], url, weight)
+        )
+        if weight == 400 and f["family"] in (defaults.get("body"), defaults.get("ann")):
+            preloads.append(
+                f'<link rel="preload" as="font" type="font/ttf" href="{url}" crossorigin>'
+            )
+    html = "\n".join(preloads + ["<style>" + "".join(rules) + "</style>"])
+    _font_html_cache = (mtime, html)
+    return html
 
 
 class _FileCache:
@@ -351,7 +387,8 @@ class Handler(BaseHTTPRequestHandler):
         self._send(data, ctype, 200, {"Cache-Control": cache})
 
     def _serve_index(self) -> None:
-        """首页：给 css/js 附加文件修改时间戳，避免浏览器使用过期缓存。"""
+        """首页：给 css/js 附加文件修改时间戳，避免浏览器使用过期缓存；
+        并按 Fonts/subset/manifest.json 注入 @font-face 与默认字体的 preload。"""
         idx = config.STATIC_DIR / "index.html"
         try:
             html = idx.read_text(encoding="utf-8")
@@ -365,6 +402,7 @@ class Handler(BaseHTTPRequestHandler):
             return f'{m.group(1)}="/static/{name}?v={v}"'
 
         html = re.sub(r'(href|src)="/static/([\w.\-]+)"', stamp, html)
+        html = html.replace("<!--FONT_FACES-->", _font_face_html())
         self._send(
             html.encode("utf-8"),
             "text/html; charset=utf-8",
@@ -424,6 +462,17 @@ class Handler(BaseHTTPRequestHandler):
                     "fonts": config.list_fonts(),
                     "samples": config.list_samples(),
                     "initial_book": app.initial_book,
+                }
+            )
+        if path == "/api/fonts":
+            mf = config.font_manifest()
+            sysfonts, pending = config.system_fonts()
+            return self._json(
+                {
+                    "builtin": mf.get("fonts", []),
+                    "defaults": mf.get("defaults", {}),
+                    "system": sysfonts,
+                    "system_pending": pending,
                 }
             )
         if path == "/api/pboc/index":
@@ -508,10 +557,27 @@ class Handler(BaseHTTPRequestHandler):
         self._error("not found", 404)
 
 
+class QuietThreadingHTTPServer(ThreadingHTTPServer):
+    """浏览器中断请求（刷新、预加载取消、关窗口）时不再刷一屏 traceback。
+
+    客户端断开连接属于正常现象：socketserver 默认会把整段调用栈打到控制台，
+    打开几章书就能刷出十几段 ConnectionResetError。这里只把真正的服务端异常照常打印。
+    """
+
+    daemon_threads = True
+
+    def handle_error(self, request, client_address) -> None:
+        exc = sys.exc_info()[1]
+        if isinstance(exc, (ConnectionResetError, BrokenPipeError, ConnectionAbortedError, TimeoutError)):
+            return
+        super().handle_error(request, client_address)
+
+
 def build_server(
     port: int = 8765, initial_path: str | None = None, initial_convert: bool = True
 ) -> tuple[ThreadingHTTPServer, App, int]:
     app = App(initial_path, initial_convert)
+    config.warm_system_fonts()   # 后台扫描系统字体（首次约数秒，之后读缓存）
 
     class H(Handler):
         pass
@@ -520,7 +586,7 @@ def build_server(
     last_err: Exception | None = None
     for p in range(port, port + 25):
         try:
-            srv = ThreadingHTTPServer(("127.0.0.1", p), H)
+            srv = QuietThreadingHTTPServer(("127.0.0.1", p), H)
             return srv, app, p
         except OSError as exc:
             last_err = exc

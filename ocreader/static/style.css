@@ -1,33 +1,10 @@
 /* OCReader —— 上古汉语拟音标注阅读器 */
 
 /* ---------------- 字体 ----------------
-   全部使用 tools/build_fonts.py 生成的子集字体：
-   原始 Plane00 的 cmap 有畸形区间，浏览器 OTS 会直接拒绝（中华宋此前从未生效），
-   且 Plane02/15 合计 68MB，每次启动都要整份下载解析。子集后共约 5.6MB。 */
-
-@font-face {
-  font-family: "ZHSong";
-  src: url("/fonts/subset/ZHSong-BMP.ttf") format("truetype");
-  unicode-range: U+0000-FFFF;
-  font-display: swap;
-}
-@font-face {
-  font-family: "ZHSong";
-  src: url("/fonts/subset/ZHSong-ExtB.ttf") format("truetype");
-  unicode-range: U+20000-2FFFF;
-  font-display: swap;
-}
-@font-face {
-  font-family: "OCIPA";
-  src: url("/fonts/subset/OCIPA.ttf") format("truetype");
-  font-display: swap;
-}
-/* 兜底：子集没覆盖到的 IPA 符号仍可用原字体渲染（按需加载，不会每次都下载） */
-@font-face {
-  font-family: "DoulosSIL";
-  src: url("/fonts/DoulosSIL-Regular.ttf") format("truetype");
-  font-display: swap;
-}
+   @font-face 由服务端按 Fonts/subset/manifest.json 注入到 <head>（见 server.py 的
+   _font_face_html），字体家族名与下拉列表都来自这份清单：往 Fonts/ 里放新字体并重跑
+   tools/build_fonts.py，页面不用改代码就能用上。
+   下面只声明「回退链」变量，具体用哪个家族由 app.js 写进 --body-font / --ann-font。 */
 
 :root {
   --ui-font: "Segoe UI", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
@@ -38,19 +15,10 @@
   --fw-h: 700;           /* 标题字重（不小于正文） */
   --ann-fs: 12px;        /* 标注字号 */
   --ann-fw: 400;         /* 标注字重 */
-  --ann-font: "OCIPA", "DoulosSIL", "ZHSong", "Segoe UI", sans-serif;
+  --body-font: "OCReader Body", "OCReader Rare", "OCReader Kai", SimSun, serif;
+  --ann-font: "OCReader IPA", "DoulosSIL", "OCReader Body", "Segoe UI", sans-serif;
   --rt-font: var(--ann-font);
-  --body-font: "ZHSong", SimSun, serif;
 }
-
-body[data-ann-font="ipa"] { --ann-font: "OCIPA", "DoulosSIL", "ZHSong", "Segoe UI", sans-serif; }
-body[data-ann-font="zh"] { --ann-font: "ZHSong", "SimSun", serif; }
-body[data-ann-font="serif"] { --ann-font: "Times New Roman", "Songti SC", "SimSun", serif; }
-body[data-ann-font="sans"] { --ann-font: "Segoe UI", "Microsoft YaHei", sans-serif; }
-
-body[data-font="zh"] { --body-font: "ZHSong", SimSun, serif; }
-body[data-font="serif"] { --body-font: "Songti SC", "Noto Serif CJK SC", "Source Han Serif SC", SimSun, "ZHSong", serif; }
-body[data-font="sans"] { --body-font: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "ZHSong", sans-serif; }
 
 body[data-theme="light"] {
   --bg: #f6f4ef;
@@ -194,6 +162,13 @@ button, input, select { font-family: inherit; font-size: inherit; color: inherit
 .pop-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
 .pop-row:last-child { margin-bottom: 0; }
 .pop-lbl { color: var(--muted); font-size: 13px; min-width: 30px; }
+.font-select {
+  flex: 1; min-width: 190px; max-width: 260px;
+  padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px;
+  background: var(--panel-2); color: var(--text); cursor: pointer;
+}
+.font-select:hover { border-color: var(--accent); }
+.font-select:focus { outline: 2px solid var(--accent-soft); outline-offset: 1px; }
 .pop-preview {
   margin-top: 10px; padding: 8px 10px; border: 1px dashed var(--line); border-radius: 8px;
   background: var(--panel-2); text-align: center;
@@ -368,7 +343,7 @@ body[data-mark-missing="0"] span.c.miss { color: inherit; }
   background: var(--panel-2); cursor: move; user-select: none;
 }
 .popup-char {
-  font-family: "ZHSong", SimSun, serif;
+  font-family: var(--body-font);
   font-size: 34px; line-height: 1.1; min-width: 44px; text-align: center;
 }
 .popup-sub { flex: 1; color: var(--muted); font-size: 13px; line-height: 1.5; }

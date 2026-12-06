@@ -4,13 +4,13 @@
 
   var DEFAULTS = {
     mode: 'yin',          // yin | domain | none
-    font: 'zh',           // 正文字体：zh | serif | sans
+    font: '',             // 正文字体家族名（空 = 用 Fonts/ 清单里的默认正文）
     fontSize: 22,         // 正文字号（px）
-    fontWeight: 400,      // 正文字重：300 | 400 | 500 | 700 | 900
+    fontWeight: 400,      // 正文字重：400 | 700
     lineHeight: 2.7,      // 正文行距倍数
-    annFont: 'ipa',       // 标注字体：ipa | zh | serif | sans
+    annFont: '',          // 标注字体家族名（空 = 用 Fonts/ 清单里的默认标注）
     annSize: 11,          // 标注字号（px）
-    annWeight: 400,       // 标注字重：300 | 400 | 500 | 700 | 900
+    annWeight: 400,       // 标注字重：400 | 700
     theme: 'light',       // light | sepia | dark
     markMissing: true,
     sidebar: true,
@@ -20,12 +20,18 @@
   var BODY_FS_MIN = 14, BODY_FS_MAX = 46;
   var ANN_FS_MIN = 8, ANN_FS_MAX = 28;
   var LH_MIN = 1.6, LH_MAX = 4.0, LH_STEP = 0.1;
-  var WEIGHTS = [300, 400, 500, 700, 900];
+  var WEIGHTS = [400, 700];
   var RENDER_MARGIN = 1000;      // 视口上下各预渲染多少像素
   var KIND_SCALE = { h1: 1.3, h2: 1.18, h3: 1.08 };
+  // 旧版本设置里的字体代号 → 现在的家族名
+  var LEGACY_FONTS = {
+    zh: '', serif: 'SimSun', sans: 'Microsoft YaHei',
+    ipa: '', zh2: ''
+  };
 
   var state = {
     init: null,
+    fonts: { builtin: [], system: [], defaults: {}, pending: false },
     index: null,            // {字: [[音, 諧聲域], ...]}
     charHtml: null,         // {yin: Map, domain: Map, none: Map} 逐字 HTML 缓存
     rtLen: new Map(),       // 当前模式下每个字的标注长度（用于高度估算）
@@ -57,11 +63,18 @@
   }
 
   function loadSettings() {
+    var s;
     try {
-      return Object.assign({}, DEFAULTS, JSON.parse(localStorage.getItem('ocreader.settings') || '{}'));
+      s = Object.assign({}, DEFAULTS, JSON.parse(localStorage.getItem('ocreader.settings') || '{}'));
     } catch (e) {
-      return Object.assign({}, DEFAULTS);
+      s = Object.assign({}, DEFAULTS);
     }
+    // 兼容旧版本：字体从「代号」改成「家族名」，字重从五档改成两档
+    if (s.font in LEGACY_FONTS) s.font = LEGACY_FONTS[s.font];
+    if (s.annFont in LEGACY_FONTS) s.annFont = LEGACY_FONTS[s.annFont];
+    s.fontWeight = normWeight(s.fontWeight, 400);
+    s.annWeight = normWeight(s.annWeight, 400);
+    return s;
   }
 
   function saveSettings() {
@@ -127,12 +140,91 @@
 
   // ------------------------------------------------------------ 设置
 
+  // ------------------------------------------------------------ 字体清单
+
+  /** 某个角色（body / ann）当前可用的字体：内置（Fonts/）+ 系统。 */
+  function fontOptions(kind) {
+    var out = [], seen = {};
+    state.fonts.builtin.forEach(function (f) {
+      if (f.role !== kind && f.role !== 'both') return;
+      if (seen[f.family]) return;
+      seen[f.family] = 1;
+      out.push({ value: f.family, label: f.label || f.family, group: '项目内置（Fonts/）', names: [f.family] });
+    });
+    state.fonts.system.forEach(function (f) {
+      if (kind === 'body' ? !f.cjk : !(f.ipa || f.cjk)) return;
+      if (seen[f.family]) return;
+      seen[f.family] = 1;
+      out.push({ value: f.family, label: f.family, group: '系统字体', names: f.names || [f.family] });
+    });
+    return out;
+  }
+
+  /** 当前选中的字体；没选或已不可用时用 Fonts/ 清单里的默认值。 */
+  function chosenFont(kind) {
+    var s = state.settings;
+    var cur = kind === 'body' ? s.font : s.annFont;
+    var opts = fontOptions(kind);
+    var hit = opts.filter(function (o) { return o.value === cur; })[0];
+    if (hit) return hit;
+    var def = state.fonts.defaults[kind] || '';
+    return opts.filter(function (o) { return o.value === def; })[0] || opts[0] || null;
+  }
+
+  /** 生成 CSS font-family 回退链：选中的字体 → 其余内置字体（缺字逐字兜底）→ 通用族。
+
+      不把全部系统字体都串进来：浏览器对缺字本来就会走系统兜底，
+      链太长反而让每个缺字都要逐个家族比对，拖慢排版。 */
+  function fontStack(kind) {
+    var names = [];
+    var cur = chosenFont(kind);
+    if (cur) (cur.names || [cur.value]).forEach(function (n) { if (names.indexOf(n) < 0) names.push(n); });
+    state.fonts.builtin.forEach(function (f) {
+      if (f.role !== kind && f.role !== 'both') return;
+      if (names.indexOf(f.family) < 0) names.push(f.family);
+    });
+    if (kind === 'ann') names.push('DoulosSIL', 'Segoe UI');
+    names.push(kind === 'body' ? 'SimSun' : 'Segoe UI');
+    var uniq = [];
+    names.forEach(function (n) { if (uniq.indexOf(n) < 0) uniq.push(n); });
+    return uniq.map(function (n) { return '"' + n.replace(/"/g, '') + '"'; }).join(', ') +
+      (kind === 'body' ? ', serif' : ', sans-serif');
+  }
+
+  function fillFontSelect(sel, kind) {
+    if (!sel) return;
+    var opts = fontOptions(kind);
+    var cur = chosenFont(kind);
+    sel.textContent = '';
+    if (!opts.length) {
+      var none = document.createElement('option');
+      none.textContent = state.fonts.pending ? '正在扫描字体…' : '（没有可用字体）';
+      none.value = '';
+      sel.appendChild(none);
+      return;
+    }
+    var groups = {};
+    opts.forEach(function (o) {
+      var g = groups[o.group] || (groups[o.group] = document.createElement('optgroup'));
+      g.label = o.group;
+      var op = document.createElement('option');
+      op.value = o.value;
+      op.textContent = o.label;
+      g.appendChild(op);
+    });
+    Object.keys(groups).forEach(function (k) { sel.appendChild(groups[k]); });
+    sel.value = cur ? cur.value : '';
+  }
+
+  function fillFontSelects() {
+    fillFontSelect($('#sel-font'), 'body');
+    fillFontSelect($('#sel-ann-font'), 'ann');
+  }
+
   function applySettings() {
     var s = state.settings;
     var b = document.body;
     b.dataset.theme = s.theme;
-    b.dataset.font = s.font;
-    b.dataset.annFont = s.annFont;
     b.dataset.markMissing = s.markMissing ? '1' : '0';
     b.dataset.sidebar = s.sidebar ? '1' : '0';
     var root = document.documentElement.style;
@@ -143,15 +235,11 @@
     root.setProperty('--fw-h', String(Math.max(700, fw)));   // 标题不小于正文
     root.setProperty('--ann-fs', s.annSize + 'px');
     root.setProperty('--ann-fw', String(afw));
+    root.setProperty('--body-font', fontStack('body'));
+    root.setProperty('--ann-font', fontStack('ann'));
 
     $$('#seg-mode button').forEach(function (btn) {
       btn.classList.toggle('on', btn.dataset.mode === s.mode);
-    });
-    $$('#seg-font button').forEach(function (btn) {
-      btn.classList.toggle('on', btn.dataset.font === s.font);
-    });
-    $$('#seg-ann-font button').forEach(function (btn) {
-      btn.classList.toggle('on', btn.dataset.annfont === s.annFont);
     });
     $$('#seg-fw button').forEach(function (btn) {
       btn.classList.toggle('on', +btn.dataset.fw === fw);
@@ -159,6 +247,9 @@
     $$('#seg-ann-fw button').forEach(function (btn) {
       btn.classList.toggle('on', +btn.dataset.annfw === afw);
     });
+    var sf = $('#sel-font'), saf = $('#sel-ann-font');
+    if (sf && sf.options.length) sf.value = (chosenFont('body') || {}).value || '';
+    if (saf && saf.options.length) saf.value = (chosenFont('ann') || {}).value || '';
     $('#font-size-label').textContent = s.fontSize;
     $('#lh-label').textContent = s.lineHeight.toFixed(1);
     $('#ann-size-label').textContent = s.annSize;
@@ -954,13 +1045,11 @@
       }
     });
 
-    $('#seg-font').addEventListener('click', function (e) {
-      var btn = e.target.closest('button');
-      if (btn) setSetting('font', btn.dataset.font, { relayout: true });
+    $('#sel-font').addEventListener('change', function (e) {
+      setSetting('font', e.target.value, { relayout: true });
     });
-    $('#seg-ann-font').addEventListener('click', function (e) {
-      var btn = e.target.closest('button');
-      if (btn) setSetting('annFont', btn.dataset.annfont, { relayout: true });
+    $('#sel-ann-font').addEventListener('change', function (e) {
+      setSetting('annFont', e.target.value, { relayout: true });
     });
     $('#seg-fw').addEventListener('click', function (e) {
       var btn = e.target.closest('button');
@@ -1132,6 +1221,25 @@
     });
   }
 
+  function loadFonts(again) {
+    return api('/api/fonts').then(function (info) {
+      state.fonts.builtin = info.builtin || [];
+      state.fonts.system = info.system || [];
+      state.fonts.defaults = info.defaults || {};
+      state.fonts.pending = !!info.system_pending;
+      fillFontSelects();
+      applySettings();
+      if (state.fonts.pending && !again) {
+        // 系统字体首次扫描要几秒，稍后自动补一次
+        setTimeout(function () { loadFonts(true); }, 1500);
+      } else if (state.book && state.blocks.length) {
+        relayout({ reannotate: false });
+      }
+    }).catch(function (e) {
+      console.warn('字体清单加载失败', e);
+    });
+  }
+
   function init() {
     applySettings();
     bindEvents();
@@ -1144,6 +1252,7 @@
       buildCharCache();
       renderPreview();
       if (state.init.initial_book) loadBook(state.init.initial_book);
+      return loadFonts(false);
     }).catch(function (e) {
       toast('初始化失败：' + e.message, 8000);
     });
